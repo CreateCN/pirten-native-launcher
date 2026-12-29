@@ -940,8 +940,8 @@ def main(argv=None,job=None):
         if not background.notify('test'): fail('桌面通知不可用')
         print('桌面通知已提交')
         return 0
-    if opts.isolated_agents and (not opts.loop or opts.subagents):
-        ap.error('--isolated-agents 仅用于自动模式，不能与 --subagents 同用')
+    if opts.isolated_agents and not opts.loop:
+        ap.error('--isolated-agents 仅用于自动模式')
     if opts.continuing:
         if not opts.loop: ap.error('--continue 需要 --loop')
         if opts.workspace: opts.resume=True

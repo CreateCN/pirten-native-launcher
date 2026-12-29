@@ -175,7 +175,6 @@ def dispatch(cli,action,argv):
         finally:
             job.update('已结束',code)
             if not options.no_notify: notify(code)
-    if options.subagents and options.isolated_agents: parser.error('独立审查不能与共享子 Agent 同用')
     if not work.is_dir() or work.is_mount(): parser.error('副本不存在或为挂载点')
     from types import SimpleNamespace
     config=SimpleNamespace(config=None,init_config=False,disk_mib=options.disk_mib)

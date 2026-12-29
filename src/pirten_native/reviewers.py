@@ -11,7 +11,7 @@ ROLES=('行为与验收条件','错误路径与测试覆盖','安全与隐私边
 
 def add_options(parser):
     parser.add_argument('--isolated-agents',type=int,nargs='?',const=2,choices=range(1,5),
-                        help='在复核轮依次启动独立只读审查 Agent，不能和共享 --subagents 同用')
+                        help='在复核轮依次启动独立只读审查 Agent，可与 --subagents 同用')
 
 
 def command(original,work,index):
