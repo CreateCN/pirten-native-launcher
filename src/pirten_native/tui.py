@@ -34,6 +34,9 @@ class Panel:
         self.phase='启动'
         self.status_code=None
         self.blocker=''
+        self.input_mode=False
+        self.query=''
+        self.filter_role='all'
         self.agent_state={'main': {'role':'主 Agent','status':'等待','action':'启动器初始化','elapsed':0}}
         self.count=self.spawn=self.done=self.commands=0
         self.last=self.start=time.monotonic()
@@ -82,7 +85,12 @@ class Panel:
         return rows
 
     def visible(self,line,role):
-        if self.page==2: return 'Agent' in line or '子任务' in line
+        text=line
+        if self.query and self.query.casefold() not in text.casefold(): return False
+        if self.filter_role=='main' and '主 Agent' not in text: return False
+        if self.filter_role=='child' and not ('子 Agent' in text or '子任务' in text): return False
+        if self.filter_role=='review' and not ('只读 Agent' in text or '复核 Agent' in text): return False
+        if self.page==2: return 'Agent' in text or '子任务' in text
         if self.page==3: return role
         return self.page==1
 
@@ -107,12 +115,32 @@ class Panel:
         except (OSError,IndexError,ValueError): pass
 
     def key(self,data):
+        if self.input_mode:
+            if data in (b'\r',b'\n'):
+                self.input_mode=False
+                self.offset=0
+            elif data==b'\x1b':
+                self.input_mode=False
+            elif data in (b'\x7f',b'\x08'):
+                self.query=self.query[:-1]
+            elif len(data)==1 and 32<=data[0]<127:
+                self.query+=(chr(data[0]))
+            return
         if data in (b'1',b'2',b'3',b'4',b'5',b'6',b'7',b'8',b'a'):
             self.page=(1 if self.page==3 else 3) if data==b'a' else int(data)
             self.offset=0
         elif data in (b'k',b'\x1b[A'): self.offset=min(299,self.offset+1)
         elif data in (b'j',b'\x1b[B'): self.offset=max(0,self.offset-1)
         elif data==b'g': self.offset=0
+        elif data in (b'\t',b'\x1b[Z'):
+            self.page=((self.page-2)%8)+1 if data==b'\x1b[Z' else (self.page%8)+1
+            self.offset=0
+        elif data==b'/':
+            self.input_mode=True
+            self.query=''
+        elif data==b'f':
+            self.filter_role={'all':'main','main':'child','child':'review','review':'all'}[self.filter_role]
+            self.offset=0
         elif data in (b'p',b'P'): self.pause=not self.pause
         elif data==b'?': self.page=7; self.offset=0
         elif data in (b'q',b'Q'): raise KeyboardInterrupt()
@@ -163,7 +191,10 @@ class Panel:
         top=[(f' PIRTEN  /  {self.phase}   {self.count}/{self.limit}   {elapsed//60:02d}:{elapsed%60:02d}{pause}   {bar:─<12}', '1;96'),
              (' '+nav, '1;97'),
              (f" 开发 Agent {self.agents or '关'} · 复核 Agent {self.auditors or '关'} · 已创建 {self.spawn} · 完成 {self.done} · 命令 {self.commands} · {self.level}", '93')]
-        footer=f' P 暂停/继续  Q 停止  j/k 翻阅  g 最新  a 消息  ? 帮助   距事件 {int(now-self.last)}s'
+        filter_text='' if self.filter_role=='all' else ' · '+self.filter_role
+        search_text=(' · 搜索:'+self.query) if self.query else ''
+        input_text=' · 输入搜索词，Enter 确认，Esc 取消' if self.input_mode else ''
+        footer=f' Tab/Shift+Tab 切页  / 搜索  f 筛选{filter_text}{search_text}{input_text}  P 暂停  Q 停止  ? 帮助'
         if self.offset: footer=' 回看中 ·'+footer
         rows=[]
         space=max(0,h-4)
@@ -186,6 +217,8 @@ class Panel:
                 'j/k 或上下方向键 · 滚动当前页面',
                 'g · 回到最新消息',
                 'a · 在总览与消息页之间切换',
+                '/ · 搜索当前页，f · 按主 Agent/子 Agent/复核 Agent 筛选',
+                'Tab / Shift+Tab · 前后切换页面',
                 'P · 轮末暂停或继续',
                 'Q 或 Ctrl+C · 停止任务并恢复终端',
                 '状态 20 · 查看脱敏日志中的 HANDOFF.md 阻塞摘要',
@@ -196,7 +229,7 @@ class Panel:
                    (' 处理方式 · 检查摘要后从命令行修正目标，再使用 --resume 继续',False),
                    (' 安全边界 · TUI 不会自动执行 HANDOFF.md 中的内容',False)]
         elif self.page==2:
-            items=[(row,True) for row in self.agent_rows()]
+            items=[(row,True) for row in self.agent_rows() if self.visible(row,True)]
             items += [x for x in self.history if self.visible(*x)]
         else:
             items=[x for x in self.history if self.visible(*x)]

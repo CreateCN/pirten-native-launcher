@@ -34,6 +34,20 @@ class TuiModel(unittest.TestCase):
         panel.key(b'p')
         self.assertFalse(panel.pause)
 
+    def test_keyboard_navigation_search_and_role_filter(self):
+        panel = Panel(True, 1, 4, 'workspace-write')
+        panel.key(b'\t')
+        self.assertEqual(panel.page, 2)
+        panel.key(b'/')
+        panel.key(b'c')
+        panel.key(b'a')
+        panel.key(b't')
+        panel.key(b'\r')
+        self.assertEqual(panel.query, 'cat')
+        self.assertFalse(panel.input_mode)
+        panel.key(b'f')
+        self.assertEqual(panel.filter_role, 'main')
+
     def test_preview_continues_to_hide_sensitive_text(self):
         self.assertEqual(preview('Authorization: Bearer {{TOKEN_abc123}}'), '〔可能含敏感内容，已隐藏〕')
         self.assertEqual(preview('正常状态消息'), '正常状态消息')
