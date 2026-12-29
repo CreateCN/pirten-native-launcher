@@ -820,6 +820,14 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
                             show('预算耗尽或无法持久化计数，已停止（状态 29）')
                             return 29
                     if code or last not in ('next_work','next_review','verified') or buf:
+                        if code == 20:
+                            panel.status_code = 20
+                            try:
+                                handoff = (directory/'HANDOFF.md').read_text(encoding='utf8', errors='replace')
+                                panel.blocker = preview(handoff[-1200:]) or 'HANDOFF.md 为空'
+                            except OSError:
+                                panel.blocker = '未找到可读取的 HANDOFF.md'
+                            panel.page = 8
                         show('自动模式停止，'+errors.get(code,'沙盒异常退出或未确认完成')+f'（状态 {code}）')
                         return code or 1
                 except BaseException:

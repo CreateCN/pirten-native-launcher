@@ -91,7 +91,7 @@ class Panel:
         except (OSError,IndexError,ValueError): pass
 
     def key(self,data):
-        if data in (b'1',b'2',b'3',b'4',b'5',b'6',b'7',b'a'):
+        if data in (b'1',b'2',b'3',b'4',b'5',b'6',b'7',b'8',b'a'):
             self.page=(1 if self.page==3 else 3) if data==b'a' else int(data)
             self.offset=0
         elif data in (b'k',b'\x1b[A'): self.offset=min(299,self.offset+1)
@@ -134,7 +134,7 @@ class Panel:
             yield row
         self.measure(now)
         elapsed=int(now-self.start)
-        names=['总览','Agent','消息','Git','资源','设置','帮助']
+        names=['总览','Agent','消息','Git','资源','设置','帮助','决策']
         nav='  '.join(f'[{i} {n}]' if self.page==i else f'{i} {n}' for i,n in enumerate(names,1))
         bar='━'*(self.count*12//self.limit)
         pause=' · 轮末暂停' if self.pause else ''
@@ -169,6 +169,11 @@ class Panel:
                 'Q 或 Ctrl+C · 停止任务并恢复终端',
                 '状态 20 · 查看脱敏日志中的 HANDOFF.md 阻塞摘要',
                 '当前 TUI 不读取 API Key、代理凭据或完整模型正文')]
+        elif self.page==8:
+            items=[(' [BLOCKED] 状态 '+str(self.status_code or 20),True),
+                   (' '+(self.blocker or '等待宿主提供阻塞摘要'),False),
+                   (' 处理方式 · 检查摘要后从命令行修正目标，再使用 --resume 继续',False),
+                   (' 安全边界 · TUI 不会自动执行 HANDOFF.md 中的内容',False)]
         else:
             items=[x for x in self.history if self.visible(*x)]
             if not items: items=[(' 等待事件…',False)]
