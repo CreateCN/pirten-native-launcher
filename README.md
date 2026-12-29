@@ -8,6 +8,24 @@ An unofficial launcher for Codex CLI with Pirten. It runs each session in Bubble
 
 [中文操作手册](docs/USER-GUIDE.zh-CN.md) · [验证记录](docs/RELEASE-VERIFICATION.zh-CN.md) · [安全边界](SECURITY.md) · [版本变化](CHANGELOG.md) · [后续计划](ROADMAP.md)
 
+## 系统兼容性
+
+**v1.0.0 仅在 Ubuntu 26.04.1 amd64 桌面上完成实测。** Windows 和 macOS 均不支持原生运行。判断虚拟机能否安装时，请查看 Linux 客体的架构。
+
+| 运行环境 | 当前状态 | 条件与限制 |
+|---|---|---|
+| Ubuntu 26.04.1 amd64 | 已实测 | GNOME 50.1 / Wayland、Linux 7.3.6、Python 3.14.4、Bubblewrap 0.11.1、Codex CLI 0.180.0。详见[验证记录](docs/RELEASE-VERIFICATION.zh-CN.md)。 |
+| 其他 x86_64 Linux，如 Debian、Fedora、Arch Linux | 理论可移植 | 需核对动态加载器、工具链路径及 Rust 辅助包，可能需要修改安装器和挂载配置。 |
+| Windows 原生环境、WSL 1 | 不支持 | 当前隔离方案依赖 Linux 内核命名空间与 Bubblewrap。 |
+| Windows + WSL 2 中的 Ubuntu amd64 | 理论可行，未实测 | 需在 WSL 2 内验证非特权命名空间、Bubblewrap、systemd 用户会话和工具链。 |
+| macOS 原生环境 | 不支持 | 当前版本没有 macOS 原生隔离实现。 |
+| Mac 上的 Ubuntu amd64 虚拟机 | 理论可行，未实测 | 在 Linux 客体内安装和运行。Apple Silicon 上的 ARM64 客体无法通过当前安装器的架构检查。 |
+| ARM64 Linux（含物理机及虚拟机） | 不支持 | 安装器要求 x86_64，沙盒加载器路径和内置工具包校验也针对 amd64。 |
+
+安装器会检查 Linux、x86_64、系统 Python 3.14 和[固定依赖路径](docs/USER-GUIDE.zh-CN.md)。默认资源限制和后台任务需要 systemd 用户会话。后台任务还需要已解锁的 Secret Service 密钥环。桌面通知需单独验证。
+
+在未实测的环境中，安装后先运行 `pirten-native verify` 和 `pirten-native --check`。若隔离检查失败，请停止使用并排查原因，保留宿主安全策略。
+
 ## 从 GitHub 源码开始
 
 先核对[系统依赖和工具路径](docs/USER-GUIDE.zh-CN.md)。当前版本对 Ubuntu 工具链布局有明确要求。以下命令从源码构建，查看版本并运行单元测试。
