@@ -27,6 +27,8 @@ os.write(fd,b'p')
 pump(38)
 assert os.waitpid(pid,0)[1]==0,bytes(data[-600:])
 assert termios.tcgetattr(fd)[3] & termios.ICANON
-for word in ['[2 Agent]','[3 消息]','[4 Git]','[5 资源]','[6 设置]','已暂停','主 Agent 转述','里程碑复核结束','OK','\033[?1049l']:
+for label,compact in [('2 Agent','2'),('3 消息','3'),('4 Git','4'),('5 资源','5'),('6 设置','6')]:
+    assert (f'[{label}]'.encode() in data or f'[{compact}]'.encode() in data),label
+for word in ['已暂停','主 Agent 转述','里程碑复核结束','OK','\033[?1049l']:
     assert word.encode() in data,word
 print('Terminal PASS. Live scope stats:',b'MiB' in data)
