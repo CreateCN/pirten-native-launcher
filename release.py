@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 DOCS = (
     'README.md', 'CHANGELOG.md', 'SECURITY.md', 'ROADMAP.md',
     'docs/USER-GUIDE.zh-CN.md', 'docs/RELEASE-VERIFICATION.zh-CN.md',
+    'docs/V1.1-VERIFICATION.zh-CN.md',
     'LICENSE',
 )
 # Deliberately enumerate every file. Test probes, local settings and extra .py
@@ -26,7 +27,7 @@ TESTS = (
     'install interactive isolated manage programming quota_volume release sandbox '
     'service terminal test_background test_build test_checkpoint test_delivery '
     'test_lifecycle test_loop test_manager test_meter test_network test_projects '
-    'test_quota test_resilience test_reviewers test_settings test_toolchain test_tui '
+    'test_quota test_resilience test_reviewers test_settings test_toolchain test_tui test_cli_options '
     'test_updates test_workspace'
 ).split()
 SOURCES = (
