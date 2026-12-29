@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+/dist/
+/dist-review/
+/network.toml
+/.env
+/.env.*
+*.eml
+*.log
+/EMAIL-DRAFT.zh-CN.md
+/PirtenCopies/
