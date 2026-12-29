@@ -64,9 +64,9 @@ class Panel:
                 print(line)
 
     def add(self,line,role=False):
+        if self.offset and self.visible(line,role): self.offset=min(self.offset+1,299)
+        self.history.append((line,role))
         if self.live:
-            if self.offset and self.visible(line,role): self.offset=min(self.offset+1,299)
-            self.history.append((line,role))
             self.draw()
         else: print(line,flush=True)
 
@@ -216,14 +216,14 @@ class Panel:
                    f'开发 Agent 上限 {self.agents} · 复核 Agent 上限 {self.auditors} · 轮次预算 {self.limit}',self.current,'退出后用 --help 查看启动参数')]
         elif self.page==7:
             items=[(' '+x,False) for x in (
-                '数字键 1–7 · 切换页面',
+                '数字键 1–8 · 切换页面',
                 'j/k 或上下方向键 · 滚动当前页面',
                 'g · 回到最新消息',
                 'a · 在总览与消息页之间切换',
                 '/ · 搜索当前页，f · 按主 Agent/子 Agent/复核 Agent 筛选',
                 'Tab / Shift+Tab · 前后切换页面',
                 'P · 轮末暂停或继续',
-                'Q 或 Ctrl+C · 停止任务并恢复终端',
+                'S/Q 或 Ctrl+C · 安全停止任务并恢复终端',
                 '状态 20 · 查看脱敏日志中的 HANDOFF.md 阻塞摘要',
                 '当前 TUI 不读取 API Key、代理凭据或完整模型正文')]
         elif self.page==8:

@@ -1,3 +1,5 @@
+import contextlib
+import io
 import unittest
 
 from pirten_native.tui import Panel, preview
@@ -57,6 +59,14 @@ class TuiModel(unittest.TestCase):
     def test_preview_continues_to_hide_sensitive_text(self):
         self.assertEqual(preview('Authorization: Bearer {{TOKEN_abc123}}'), '〔可能含敏感内容，已隐藏〕')
         self.assertEqual(preview('正常状态消息'), '正常状态消息')
+
+    def test_message_history_is_bounded_under_event_burst(self):
+        panel = Panel(True, 2, 12, 'workspace-write')
+        with contextlib.redirect_stdout(io.StringIO()):
+            for index in range(1000):
+                panel.add(f'event {index}', role=index % 2 == 0)
+        self.assertEqual(len(panel.history), 300)
+        self.assertIn('event 999', panel.history[-1][0])
 
 
 if __name__ == '__main__':
