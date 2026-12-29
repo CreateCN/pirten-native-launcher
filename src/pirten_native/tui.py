@@ -37,6 +37,7 @@ class Panel:
         self.input_mode=False
         self.query=''
         self.filter_role='all'
+        self.stop_requested=False
         self.agent_state={'main': {'role':'主 Agent','status':'等待','action':'启动器初始化','elapsed':0}}
         self.count=self.spawn=self.done=self.commands=0
         self.last=self.start=time.monotonic()
@@ -143,7 +144,9 @@ class Panel:
             self.offset=0
         elif data in (b'p',b'P'): self.pause=not self.pause
         elif data==b'?': self.page=7; self.offset=0
-        elif data in (b'q',b'Q'): raise KeyboardInterrupt()
+        elif data in (b's',b'S',b'q',b'Q'):
+            self.stop_requested=True
+            raise KeyboardInterrupt()
 
     def boundary(self):
         if self.pause:

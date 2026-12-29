@@ -814,6 +814,13 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
                                         if item['role']=='开发子 Agent' and item['status']=='运行中':
                                             panel.set_agent(name,'开发子 Agent','完成','收到完成事件')
                                             break
+                                if token=='child_error':
+                                    for name,item in panel.agent_state.items():
+                                        if item['role']=='开发子 Agent' and item['status']=='运行中':
+                                            panel.set_agent(name,'开发子 Agent','失败','协作调用失败')
+                                            break
+                                if token in ('cmderr','auth','policy','quota','slow','transport','config','failed'):
+                                    panel.set_agent('main','主 Agent','失败',messages[token])
                                 if token=='shell' or token.startswith('cargo.'): panel.commands+=1
                                 if token=='shell': panel.set_agent('main','主 Agent','运行中','执行 Shell 命令')
                                 elif token.startswith('cargo.'): panel.set_agent('main','主 Agent','运行中',messages[token])

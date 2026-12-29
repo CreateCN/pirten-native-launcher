@@ -48,6 +48,12 @@ class TuiModel(unittest.TestCase):
         panel.key(b'f')
         self.assertEqual(panel.filter_role, 'main')
 
+    def test_stop_key_requests_safe_shutdown(self):
+        panel = Panel(True, 1, 4, 'workspace-write')
+        with self.assertRaises(KeyboardInterrupt):
+            panel.key(b'S')
+        self.assertTrue(panel.stop_requested)
+
     def test_preview_continues_to_hide_sensitive_text(self):
         self.assertEqual(preview('Authorization: Bearer {{TOKEN_abc123}}'), '〔可能含敏感内容，已隐藏〕')
         self.assertEqual(preview('正常状态消息'), '正常状态消息')
