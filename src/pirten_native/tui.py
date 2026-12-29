@@ -10,10 +10,11 @@ def preview(text):
     return text[:480]+('…' if len(text)>480 else '')
 
 class Panel:
-    def __init__(self,plain,agents,limit,level):
+    def __init__(self,plain,agents,limit,level,auditors=0):
         from collections import deque
         self.live=not plain and sys.stdin.isatty() and sys.stdout.isatty() and os.getenv('TERM')!='dumb'
         self.agents=agents
+        self.auditors=auditors
         self.limit=limit
         self.level=level
         self.history=deque(maxlen=300)
@@ -31,6 +32,8 @@ class Panel:
         self.volume=None
         self.sampled=0
         self.phase='启动'
+        self.status_code=None
+        self.blocker=''
         self.count=self.spawn=self.done=self.commands=0
         self.last=self.start=time.monotonic()
         self.drawn=0
@@ -88,13 +91,14 @@ class Panel:
         except (OSError,IndexError,ValueError): pass
 
     def key(self,data):
-        if data in (b'1',b'2',b'3',b'4',b'5',b'6',b'a'):
+        if data in (b'1',b'2',b'3',b'4',b'5',b'6',b'7',b'a'):
             self.page=(1 if self.page==3 else 3) if data==b'a' else int(data)
             self.offset=0
         elif data in (b'k',b'\x1b[A'): self.offset=min(299,self.offset+1)
         elif data in (b'j',b'\x1b[B'): self.offset=max(0,self.offset-1)
         elif data==b'g': self.offset=0
         elif data in (b'p',b'P'): self.pause=not self.pause
+        elif data==b'?': self.page=7; self.offset=0
         elif data in (b'q',b'Q'): raise KeyboardInterrupt()
 
     def boundary(self):
@@ -130,15 +134,15 @@ class Panel:
             yield row
         self.measure(now)
         elapsed=int(now-self.start)
-        names=['总览','Agent','消息','Git','资源','设置']
+        names=['总览','Agent','消息','Git','资源','设置','帮助']
         nav='  '.join(f'[{i} {n}]' if self.page==i else f'{i} {n}' for i,n in enumerate(names,1))
         bar='━'*(self.count*12//self.limit)
         pause=' · 轮末暂停' if self.pause else ''
         tokens='不可用' if self.tokens is None else f'输入 {self.tokens[0]} · 输出 {self.tokens[1]}'
         top=[(f' PIRTEN  /  {self.phase}   {self.count}/{self.limit}   {elapsed//60:02d}:{elapsed%60:02d}{pause}   {bar:─<12}', '1;96'),
              (' '+nav, '1;97'),
-             (f" 子 Agent {self.agents or '关'} · 已创建 {self.spawn} · 完成事件 {self.done} · 命令 {self.commands} · {self.level}", '93')]
-        footer=f' P 轮末暂停/继续  Q 停止  j/k 翻阅  g 最新  a 消息   距事件 {int(now-self.last)}s'
+             (f" 开发 Agent {self.agents or '关'} · 复核 Agent {self.auditors or '关'} · 已创建 {self.spawn} · 完成 {self.done} · 命令 {self.commands} · {self.level}", '93')]
+        footer=f' P 暂停/继续  Q 停止  j/k 翻阅  g 最新  a 消息  ? 帮助   距事件 {int(now-self.last)}s'
         if self.offset: footer=' 回看中 ·'+footer
         rows=[]
         space=max(0,h-4)
@@ -154,7 +158,17 @@ class Panel:
                 items.append((' 工作卷 '+(str(size)+' MiB' if size else '直写')+f" · 空间警戒 {self.volume['min_free_mib']} MiB",False))
         elif self.page==6:
             items=[(' '+x,False) for x in ('本次运行 · 只读','GPT-6.3 Astra High','Bubblewrap / '+self.level,
-                   f'子 Agent 上限 {self.agents} · 轮次预算 {self.limit}',self.current,'退出后用 --help 查看启动参数')]
+                   f'开发 Agent 上限 {self.agents} · 复核 Agent 上限 {self.auditors} · 轮次预算 {self.limit}',self.current,'退出后用 --help 查看启动参数')]
+        elif self.page==7:
+            items=[(' '+x,False) for x in (
+                '数字键 1–7 · 切换页面',
+                'j/k 或上下方向键 · 滚动当前页面',
+                'g · 回到最新消息',
+                'a · 在总览与消息页之间切换',
+                'P · 轮末暂停或继续',
+                'Q 或 Ctrl+C · 停止任务并恢复终端',
+                '状态 20 · 查看脱敏日志中的 HANDOFF.md 阻塞摘要',
+                '当前 TUI 不读取 API Key、代理凭据或完整模型正文')]
         else:
             items=[x for x in self.history if self.visible(*x)]
             if not items: items=[(' 等待事件…',False)]

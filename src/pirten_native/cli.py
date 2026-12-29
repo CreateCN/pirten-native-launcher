@@ -696,7 +696,7 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
     with tempfile.NamedTemporaryFile('w',encoding='utf8',prefix=time.strftime('%Y%m%d-%H%M%S-'),
                                      suffix='.log',dir=logs,delete=False) as log, contextlib.ExitStack() as ui:
         print('脱敏日志：',log.name,flush=True)
-        panel=ui.enter_context(Panel(plain,agents or auditors,limit,level))
+        panel=ui.enter_context(Panel(plain,agents,limit,level,auditors))
         if job: job.log=Path(log.name).name
         panel.current=directory.name+(' · 隐藏正文' if hide else ' · 显示摘要')
         panel.disk=directory
