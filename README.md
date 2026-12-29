@@ -4,9 +4,9 @@
 
 An unofficial launcher for Codex CLI with Pirten. It runs each session in Bubblewrap, edits a separate project copy and routes HTTPS through a host-side allowlist.
 
-适用于 Ubuntu 26.04 amd64 的本地 Codex 启动器。程序使用 Bubblewrap、宿主受限转发器和独立工作副本。不会自动把修改写回源项目。本项目由社区独立维护，未经 Pirten 或 OpenAI 官方背书。
+适用于 Ubuntu 26.04 amd64 的本地 Codex 启动器。程序使用 Bubblewrap、宿主受限转发器和独立工作副本。不会自动把修改写回源项目。本项目由社区独立维护，未经 Pirten 或 OpenAI 官方背书。v1.1.0 的协作开发和 TUI 验收结果见验证记录。
 
-[中文操作手册](docs/USER-GUIDE.zh-CN.md) · [验证记录](docs/RELEASE-VERIFICATION.zh-CN.md) · [安全边界](SECURITY.md) · [版本变化](CHANGELOG.md) · [后续计划](ROADMAP.md)
+[中文操作手册](docs/USER-GUIDE.zh-CN.md) · [v1.1 验证记录](docs/V1.1-VERIFICATION.zh-CN.md) · [安全边界](SECURITY.md) · [版本变化](CHANGELOG.md) · [后续计划](ROADMAP.md)
 
 ## 系统兼容性
 
