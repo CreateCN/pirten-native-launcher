@@ -1,6 +1,6 @@
 # Pirten Native Launcher
 
-[MIT License](LICENSE) · Ubuntu 26.04 amd64 · Python 3.14 · v1.0.0
+[MIT License](LICENSE) · Ubuntu 26.04 amd64 · Python 3.14 · v1.1.0
 
 An unofficial launcher for Codex CLI with Pirten. It runs each session in Bubblewrap, edits a separate project copy and routes HTTPS through a host-side allowlist.
 
@@ -10,7 +10,7 @@ An unofficial launcher for Codex CLI with Pirten. It runs each session in Bubble
 
 ## 系统兼容性
 
-**v1.0.0 仅在 Ubuntu 26.04.1 amd64 桌面上完成实测。** Windows 和 macOS 均不支持原生运行。判断虚拟机能否安装时，请查看 Linux 客体的架构。
+**v1.1.0 仅在 Ubuntu 26.04.1 amd64 桌面上完成实测。** Windows 和 macOS 均不支持原生运行。判断虚拟机能否安装时，请查看 Linux 客体的架构。
 
 | 运行环境 | 当前状态 | 条件与限制 |
 |---|---|---|
@@ -71,7 +71,7 @@ pirten-native --resume --workspace "$HOME/PirtenCopies/project-abcdefgh"
 |---|---|
 | 在 Codex 原生 TUI 打开最近副本 | `pirten-native` |
 | 在离线管理中心选副本、编辑默认设置 | `pirten-native manage` |
-| 运行一个受限里程碑，复核前执行两次独立只读审查 | `pirten-native --loop --workspace-write --isolated-agents 2 --max-rounds 8` |
+| 运行一个受限里程碑，启用两个开发子 Agent 和两次独立只读审查 | `pirten-native --loop --workspace-write --subagents 2 --isolated-agents 2 --max-rounds 8` |
 | 继续上次未完成的里程碑，沿用原权限和已用预算 | `pirten-native --loop --continue` |
 | 后台运行，需已解锁的桌面密钥环及保存条目 | `pirten-native start --workspace-write --max-requests 240` |
 | 观察状态和用量 | `pirten-native status`、`pirten-native attach`、`pirten-native usage --domains` |

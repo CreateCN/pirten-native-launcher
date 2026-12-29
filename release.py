@@ -26,7 +26,7 @@ TESTS = (
     'install interactive isolated manage programming quota_volume release sandbox '
     'service terminal test_background test_build test_checkpoint test_delivery '
     'test_lifecycle test_loop test_manager test_meter test_network test_projects '
-    'test_quota test_resilience test_reviewers test_settings test_toolchain '
+    'test_quota test_resilience test_reviewers test_settings test_toolchain test_tui '
     'test_updates test_workspace'
 ).split()
 SOURCES = (

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-12-29
+
+协作开发和 TUI 可用性更新。
+
+- 开发子 Agent 与独立只读复核 Agent 可以同时配置，二者继续使用不同的隔离和写入边界。
+- TUI 增加 Agent 角色、状态、最近动作、帮助页、决策页、搜索、角色筛选、Tab 导航和窄屏布局。
+- 状态 20 自动展示脱敏的 `HANDOFF.md` 摘要，`S` 支持安全停止并恢复终端。
+- 增加 TUI 状态模型回归测试和伪终端集成覆盖。
+
 ## 1.0.0 — 2026-12-29
 
 First consolidated release of the local Ubuntu implementation. It includes the work accumulated through the v0.5–v0.9 milestones.
