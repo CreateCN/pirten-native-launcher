@@ -53,6 +53,7 @@ def run(args,env,guard,number,count,goal,panel,show,hide):
         panel.phase=f'独立审查 {index}/{count}'
         panel.count=number
         panel.pid=None
+        panel.set_agent('reviewer-'+str(index),'复核 Agent '+str(index),'运行中',role)
         show(f'只读 Agent {index} · {role}')
         payload=json.dumps(dict(role=role,goal=goal),ensure_ascii=False).encode()+b'\n'
         raw=bytearray()
@@ -82,6 +83,9 @@ def run(args,env,guard,number,count,goal,panel,show,hide):
         status,text=parse(raw)
         if status=='error': return 22,[],True
         panel.done+=1
+        panel.set_agent('reviewer-'+str(index),'复核 Agent '+str(index),
+                        '完成' if status=='complete' else ('阻塞' if status=='blocked' else '等待'),
+                        {'complete':'未发现阻塞','continue':'要求修正','blocked':'无法核实'}[status])
         if not hide: panel.add(f'  › 只读 Agent {index}  {text}',True)
         show(f'只读 Agent {index} · '+{'complete':'未发现阻塞','continue':'要求修正','blocked':'无法核实'}[status])
         if status=='blocked': return 20,[],True

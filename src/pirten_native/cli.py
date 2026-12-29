@@ -709,6 +709,7 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
             if log.tell()<2097152:
                 print(line,file=log,flush=True)
         show('GPT-6.3 Astra High · '+level+' · Bubblewrap · Ctrl+C 停止')
+        panel.set_agent('main','主 Agent','等待','等待首轮任务')
         if guard:
             panel.ledger=guard.ledger
             panel.volume=guard.disk
@@ -789,6 +790,7 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
                                 if last or token!=phase or count>=limit: fail('轮次异常')
                                 count+=1
                                 panel.phase=labels[token]
+                                panel.set_agent('main','主 Agent','运行中',labels[token])
                                 panel.count=count
                                 panel.spawn=panel.done=len(reports)
                                 panel.commands=0
@@ -802,9 +804,19 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
                                 last=token
                                 show(messages[token])
                             elif token in messages:
-                                if token=='created': panel.spawn+=1
-                                if token=='child_done': panel.done+=1
+                                if token=='created':
+                                    panel.spawn+=1
+                                    name='child-'+str(panel.spawn)
+                                    panel.set_agent(name,'开发子 Agent','运行中','已创建')
+                                if token=='child_done':
+                                    panel.done+=1
+                                    for name,item in panel.agent_state.items():
+                                        if item['role']=='开发子 Agent' and item['status']=='运行中':
+                                            panel.set_agent(name,'开发子 Agent','完成','收到完成事件')
+                                            break
                                 if token=='shell' or token.startswith('cargo.'): panel.commands+=1
+                                if token=='shell': panel.set_agent('main','主 Agent','运行中','执行 Shell 命令')
+                                elif token.startswith('cargo.'): panel.set_agent('main','主 Agent','运行中',messages[token])
                                 show(messages[token])
                             elif re.fullmatch('files:[0-9]{1,5}',token): show('补丁涉及文件数 '+token[6:])
                             elif re.fullmatch('exit:-?[0-9]{1,3}',token): show('Codex 退出码 '+token[5:])

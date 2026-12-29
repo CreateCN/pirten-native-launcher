@@ -34,6 +34,7 @@ class Panel:
         self.phase='启动'
         self.status_code=None
         self.blocker=''
+        self.agent_state={'main': {'role':'主 Agent','status':'等待','action':'启动器初始化','elapsed':0}}
         self.count=self.spawn=self.done=self.commands=0
         self.last=self.start=time.monotonic()
         self.drawn=0
@@ -64,6 +65,21 @@ class Panel:
             self.history.append((line,role))
             self.draw()
         else: print(line,flush=True)
+
+    def set_agent(self, name, role, status, action=''):
+        current=self.agent_state.get(name, {})
+        self.agent_state[name]={'role':role, 'status':status,
+                                'action':action or current.get('action',''),
+                                'elapsed':current.get('elapsed',0)}
+
+    def agent_rows(self):
+        labels={'运行中':'[RUN]','等待':'[WAIT]','完成':'[OK]','失败':'[FAIL]','阻塞':'[BLOCKED]'}
+        rows=[]
+        for name,item in self.agent_state.items():
+            state=labels.get(item['status'],'[WAIT]')
+            action=(' · '+item['action']) if item.get('action') else ''
+            rows.append(f" {state} {item['role']} {name} · {item['status']}{action}")
+        return rows
 
     def visible(self,line,role):
         if self.page==2: return 'Agent' in line or '子任务' in line
@@ -135,7 +151,12 @@ class Panel:
         self.measure(now)
         elapsed=int(now-self.start)
         names=['总览','Agent','消息','Git','资源','设置','帮助','决策']
-        nav='  '.join(f'[{i} {n}]' if self.page==i else f'{i} {n}' for i,n in enumerate(names,1))
+        if w>=100:
+            nav='  '.join(f'[{i} {n}]' if self.page==i else f'{i} {n}' for i,n in enumerate(names,1))
+        elif w>=80:
+            nav=' '.join(f'[{i}]' if self.page==i else str(i) for i in range(1,len(names)+1))
+        else:
+            nav=f'[{self.page}] / {len(names)} 页 · ? 帮助'
         bar='━'*(self.count*12//self.limit)
         pause=' · 轮末暂停' if self.pause else ''
         tokens='不可用' if self.tokens is None else f'输入 {self.tokens[0]} · 输出 {self.tokens[1]}'
@@ -174,6 +195,9 @@ class Panel:
                    (' '+(self.blocker or '等待宿主提供阻塞摘要'),False),
                    (' 处理方式 · 检查摘要后从命令行修正目标，再使用 --resume 继续',False),
                    (' 安全边界 · TUI 不会自动执行 HANDOFF.md 中的内容',False)]
+        elif self.page==2:
+            items=[(row,True) for row in self.agent_rows()]
+            items += [x for x in self.history if self.visible(*x)]
         else:
             items=[x for x in self.history if self.visible(*x)]
             if not items: items=[(' 等待事件…',False)]

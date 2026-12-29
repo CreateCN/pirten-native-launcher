@@ -15,6 +15,14 @@ class TuiModel(unittest.TestCase):
         panel.key(b'2')
         self.assertEqual(panel.page, 2)
 
+    def test_agent_page_has_role_and_state_rows(self):
+        panel = Panel(True, 2, 12, 'workspace-write', auditors=1)
+        panel.set_agent('child-1', '开发子 Agent', '运行中', '执行测试')
+        panel.set_agent('reviewer-1', '复核 Agent 1', '完成', '未发现阻塞')
+        rows = '\n'.join(panel.agent_rows())
+        self.assertIn('[RUN] 开发子 Agent child-1', rows)
+        self.assertIn('[OK] 复核 Agent 1 reviewer-1', rows)
+
     def test_scroll_and_pause_controls_remain_available(self):
         panel = Panel(True, 0, 1, 'workspace-write')
         panel.key(b'k')
