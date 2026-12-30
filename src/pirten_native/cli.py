@@ -264,22 +264,37 @@ def connect(route,name,secure=False,checked=None):
         try:
             sock=tunnel(ep,target) if ep else socket.create_connection((target,443),8)
             return tls(sock,name) if secure else sock
-        except (OSError,http.client.HTTPException):
+        except (OSError,http.client.HTTPException) as exc:
             if sock: sock.close()
+            if isinstance(exc,ssl.SSLCertVerificationError) or target==targets[-1]:
+                raise
     raise OSError('连接失败')
 
 def choose(p,mode,name):
     mode=p['mode'] if mode=='auto' else mode
     options=[] if mode=='direct' else ([endpoint(p['url'])] if p['url'] else list(dict.fromkeys(candidates())))
     if mode=='direct' or (mode=='auto' and p['fallback_direct']): options.append(None)
+    reason='无可用代理'
     for ep in options:
         route=(ep,p['remote_dns'])
-        try:
-            with connect(route,name,True): pass
-        except (OSError,ValueError,http.client.HTTPException,ImportError): continue
-        print(name,ep or 'direct','代理解析' if ep and route[1] else '本地解析', 'TLS OK',flush=True)
-        return route
-    fail(name+' TLS 探测失败，未找到符合策略的路径')
+        for attempt in range(3):
+            try:
+                with connect(route,name,True): pass
+            except ssl.SSLCertVerificationError:
+                fail(name+' TLS 证书验证失败，已停止')
+            except (TimeoutError,ssl.SSLEOFError,ConnectionResetError,http.client.RemoteDisconnected) as exc:
+                reason='连接超时' if isinstance(exc,TimeoutError) else '连接提前中断'
+                if attempt==2: break
+                print(f'{name} {reason}，沿原路径重试 {attempt+1}/2',file=sys.stderr,flush=True)
+                time.sleep(0.5*(attempt+1))
+                continue
+            except (OSError,ValueError,http.client.HTTPException,ImportError) as exc:
+                reason=type(exc).__name__
+                break
+            print(name,ep or 'direct','代理解析' if ep and route[1] else '本地解析', 'TLS OK',flush=True)
+            return route
+    fail(name+' TLS 探测失败，未找到符合策略的路径（'+reason+'）')
+
 def addresses(name):
     # Absolute DNS query; connect to the verified numeric result without a second lookup.
     records=socket.getaddrinfo(name+'.',443,socket.AF_INET,socket.SOCK_STREAM)

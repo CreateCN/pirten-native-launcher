@@ -41,6 +41,23 @@ class Network(unittest.TestCase):
             cli.choose(cfg,'direct','example.org')
             self.assertIsNone(attempt.call_args.args[0][0])
 
+    def test_startup_tls_retry_same_proxy(self):
+        cfg=dict(mode='auto',url='http://127.0.0.1:7890',fallback_direct=False,remote_dns=True)
+        route=(cli.endpoint(cfg['url']),True)
+        with patch.object(cli,'tunnel') as dial, patch.object(cli,'tls') as handshake, patch.object(cli.time,'sleep') as pause:
+            handshake.side_effect=[TimeoutError(),ssl.SSLEOFError(),io.BytesIO()]
+            self.assertEqual(cli.choose(cfg,'auto','example.org'),route)
+            self.assertEqual(pause.call_count,2)
+            self.assertEqual([c.args for c in dial.call_args_list],[(route[0],'example.org')]*3)
+            handshake.side_effect=TimeoutError()
+            with self.assertRaisesRegex(SystemExit,'连接超时'): cli.choose(cfg,'auto','example.org')
+            self.assertEqual(dial.call_count,6)
+            handshake.side_effect=ssl.SSLCertVerificationError('private detail')
+            with self.assertRaisesRegex(SystemExit,'证书验证失败') as err:
+                cli.choose(cfg|{'fallback_direct':True},'auto','example.org')
+            self.assertNotIn('private detail',str(err.exception))
+            self.assertEqual(dial.call_count,7)
+
     def test_short_socks_replies(self):
         class Stream:
             def __init__(self):

@@ -1,6 +1,6 @@
 # Pirten Native Launcher
 
-[MIT License](LICENSE) · Ubuntu 26.04 amd64 · Python 3.14 · v1.1.0
+[MIT License](LICENSE) · Ubuntu 26.04 amd64 · Python 3.14 · v1.1.1
 
 An unofficial launcher for Codex CLI with Pirten. It runs each session in Bubblewrap, edits a separate project copy and routes HTTPS through a host-side allowlist.
 
