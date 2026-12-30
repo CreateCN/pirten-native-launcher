@@ -30,21 +30,23 @@ output_cents_per_million = 0
 """
 
 
-def validate(values):
+def validate(values, allow_unlimited=False):
     if not isinstance(values,dict) or set(values)-set(DEFAULTS):
         raise ValueError('预算字段无效')
     limits = DEFAULTS | values
     if any(type(n) is not int or not 0 <= n <= 10**12 for n in limits.values()):
         raise ValueError('预算必须是非负整数')
-    if not all(1 <= limits[k] <= 1000000 for k in ('requests_per_round','max_requests')):
-        raise ValueError('请求上限范围为 1–1000000')
+    minimum = 0 if allow_unlimited else 1
+    if not 1 <= limits['requests_per_round'] <= 1000000 or not minimum <= limits['max_requests'] <= 1000000:
+        raise ValueError('每轮请求上限范围为 1–1000000，累计请求上限须为 1–1000000')
     if limits['max_cost_cents'] and not (limits['input_cents_per_million'] and limits['output_cents_per_million']):
         raise ValueError('启用金额估算前须填写输入和输出单价')
     return limits
 
 
 def add_options(parser):
-    parser.add_argument('--max-requests',type=int,help='本次里程碑的累计 API 请求上限，含重试与子任务')
+    parser.add_argument('--max-requests',type=parse_max_requests,
+                        help='本次里程碑的累计 API 请求上限，含重试与子任务，可写 unlimited')
     parser.add_argument('--requests-per-round',type=int,help='每轮 API 请求上限')
     parser.add_argument('--max-cost-cents',type=int,help='本次估算金额停止阈值（分），须配置输入输出单价')
     parser.add_argument('--max-tokens',type=int,help='报告用量达到此数后停止新请求')
@@ -55,11 +57,39 @@ def overrides(opts):
     for key in ('max_requests','requests_per_round','max_tokens','max_cost_cents'):
         n = getattr(opts,key,None)
         if n is not None:
-            if n <= 0: raise SystemExit('命令行预算须为正整数')
+            if key == 'max_requests' and n == 'unlimited':
+                result[key]=0
+                continue
+            if n <= 0: raise SystemExit('命令行预算须为正整数，累计请求上限请用 unlimited 表示无限')
             result[key]=n
-    try: validate({k:v for k,v in result.items() if k!='max_cost_cents'})
+    try: validate({k:v for k,v in result.items() if k!='max_cost_cents'}, allow_unlimited=True)
     except ValueError as e: raise SystemExit(str(e)) from None
     return result
+
+
+def parse_max_requests(value):
+    if value.casefold() in ('unlimited','infinite'):
+        return 'unlimited'
+    try:
+        number=int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError('累计请求上限须为正整数或 unlimited') from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError('累计请求上限须为正整数或 unlimited')
+    return number
+
+
+def derive_round_requests(opts, budget, unlimited=False):
+    """Derive a finite cumulative request cap from round settings."""
+    if unlimited or getattr(opts, 'max_rounds', None) is None:
+        return None
+    if getattr(opts, 'max_requests', None) is not None:
+        return None
+    per_round = getattr(opts, 'requests_per_round', None) or budget['requests_per_round']
+    total = opts.max_rounds * per_round
+    if total < 1 or total > 1000000:
+        raise SystemExit('按轮数计算的累计请求上限须在 1–1000000 范围内')
+    return total
 
 
 def private_record(path):
@@ -81,7 +111,7 @@ def read(path):
             not re.fullmatch('[0-9a-f]{32}',data['id']) or
             any(type(data[k]) is not int or data[k]<0 for k in COUNTERS) or
             data['requests']!=data['http']+data['ws'] or data['round_requests']>data['requests'] or
-            validate(data['limits'])!=data['limits']):
+            validate(data['limits'], allow_unlimited=True)!=data['limits']):
             raise ValueError
         traffic=data.setdefault('traffic',{})
         if not isinstance(traffic,dict) or len(traffic)>301:
@@ -102,7 +132,8 @@ def microcents(data):
 
 def summary(data):
     limits=data['limits']
-    text=(f"API {data['requests']}/{limits['max_requests']} · 本轮 {data['round_requests']}/{limits['requests_per_round']}"
+    total='∞' if limits['max_requests']==0 else str(limits['max_requests'])
+    text=(f"API {data['requests']}/{total} · 本轮 {data['round_requests']}/{limits['requests_per_round']}"
           f" · HTTP {data['http']} · WS {data['ws']} · 用量报告 {data['reports']}")
     if data['reports']:
         text+=f" · 输入 {data['input']} 输出 {data['output']}"
@@ -146,7 +177,7 @@ class Ledger:
     def __init__(self,base,work,settings,overrides=None,interactive=False):
         self._lock=threading.RLock()
         self.path=base/(work.name+('.interactive' if interactive else '.loop')+'.usage.json')
-        self.settings=validate(settings)
+        self.settings=validate(settings, allow_unlimited=True)
         self.overrides=overrides or {}
         self.active=None
         self.data=None
@@ -172,7 +203,7 @@ class Ledger:
                 data=dict.fromkeys(COUNTERS,0)
                 data.update(id=secrets.token_hex(16),version=1,traffic={})
                 limits=self.settings
-            try: data['limits']=validate(limits|self.overrides)
+            try: data['limits']=validate(limits|self.overrides, allow_unlimited=True)
             except ValueError as e: raise SystemExit(str(e)) from None
             self.data=data
             self._save()
@@ -191,7 +222,7 @@ class Ledger:
     def reached(self):
         d=self.data
         cap=d['limits']
-        return (d['requests']>=cap['max_requests'] or
+        return ((cap['max_requests'] and d['requests']>=cap['max_requests']) or
                 (cap['max_tokens'] and d['input']+d['output']>=cap['max_tokens']) or
                 (cap['max_cost_cents'] and microcents(d)>=cap['max_cost_cents']*1000000))
 

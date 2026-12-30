@@ -104,8 +104,10 @@ def service_args(job,options):
     if options.no_notify: args.append('--no-notify')
     if options.disk_mib is not None: args.extend(['--disk-mib',str(options.disk_mib)])
     for name,value in meter.overrides(options).items():
-        args.extend(['--'+name.replace('_','-'),str(value)])
-    if options.max_rounds: args.extend(['--max-rounds',str(options.max_rounds)])
+        args.extend(['--'+name.replace('_','-'),
+                     'unlimited' if name=='max_requests' and value==0 else str(value)])
+    if options.unlimited_rounds: args.append('--unlimited-rounds')
+    elif options.max_rounds: args.extend(['--max-rounds',str(options.max_rounds)])
     return args
 
 
@@ -116,7 +118,9 @@ def dispatch(cli,action,argv):
         meter.add_options(parser)
         quota.add_options(parser)
         parser.add_argument('--no-notify',action='store_true')
-        parser.add_argument('--max-rounds',type=int)
+        round_options=parser.add_mutually_exclusive_group()
+        round_options.add_argument('--max-rounds',type=int)
+        round_options.add_argument('--unlimited-rounds',action='store_true')
     if action=='start':
         reviewers.add_options(parser)
         parser.add_argument('--continue',dest='continuing',action='store_true')
@@ -160,10 +164,12 @@ def dispatch(cli,action,argv):
         code=1
         try:
             args=['--loop','--continue','--workspace',str(work),'--plain','--no-messages','--no-notify']
-            if options.max_rounds: args.extend(['--max-rounds',str(options.max_rounds)])
+            if options.unlimited_rounds: args.append('--unlimited-rounds')
+            elif options.max_rounds: args.extend(['--max-rounds',str(options.max_rounds)])
             if options.disk_mib is not None: args.extend(['--disk-mib',str(options.disk_mib)])
             for name,value in overrides.items():
-                args.extend(['--'+name.replace('_','-'),str(value)])
+                args.extend(['--'+name.replace('_','-'),
+                             'unlimited' if name=='max_requests' and value==0 else str(value)])
             code=cli.main(args,job)
             return code
         except quota.DiskError:
@@ -179,7 +185,7 @@ def dispatch(cli,action,argv):
     from types import SimpleNamespace
     config=SimpleNamespace(config=None,init_config=False,disk_mib=options.disk_mib)
     cli.policy(config,parser)
-    try: meter.validate(config.budget|overrides)
+    try: meter.validate(config.budget|overrides, allow_unlimited=True)
     except ValueError as e: parser.error(str(e))
     quota.check(work,config.disk)
     if systemctl(job.unit,'is-active'): parser.error('该副本已有后台任务')
@@ -190,7 +196,11 @@ def dispatch(cli,action,argv):
             if options.isolated_agents and options.isolated_agents!=saved.get('auditors',0): parser.error('续跑沿用独立审查设置')
             if options.workspace_write and not saved['restricted']: parser.error('原任务为完全权限')
             if options.subagents and options.subagents!=saved['agents']: parser.error('续跑沿用子 Agent 设置')
-            if (options.max_rounds or saved['limit'])<=saved['used']: parser.error('请提高总轮次预算')
+            saved_unlimited=saved.get('unlimited',False)
+            if options.max_rounds is not None and saved_unlimited: parser.error('无限轮次任务不能改为有限轮次')
+            if (not saved_unlimited and not options.unlimited_rounds and
+                    options.max_rounds is not None and options.max_rounds<=saved['used']):
+                parser.error('请提高总轮次预算')
             print('沿用原任务权限','workspace-write' if saved['restricted'] else '沙盒内完全权限')
         else:
             if not sys.stdin.isatty(): parser.error('新目标需要交互式终端')
@@ -200,7 +210,7 @@ def dispatch(cli,action,argv):
             if not goal: return
             if not goal.isprintable() or len(goal)>2000: parser.error('目标必须为 2000 字以内的单行文本')
             history=checkpoint.History(base,work)
-            session.start(job.journal,work,goal,options.max_rounds or 8,options.workspace_write,
+            session.start(job.journal,work,goal,None if options.unlimited_rounds else (options.max_rounds or 8),options.workspace_write,
                           options.subagents or 0,history.save('baseline',cli.snapshot),
                           disk=config.disk,overrides=overrides,auditors=options.isolated_agents or 0)
         job.pause.unlink(missing_ok=True)

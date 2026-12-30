@@ -27,7 +27,7 @@ class Runtime:
             quota.check(self.work,self.disk)
             progress['disk']=self.disk
         if 'pending_limits' in progress:
-            try: saved=meter.validate(self.ledger.settings|progress['pending_limits'])
+            try: saved=meter.validate(self.ledger.settings|progress['pending_limits'], allow_unlimited=True)
             except (TypeError,ValueError): raise SystemExit('续跑预算异常') from None
             self.ledger.settings=saved
             del progress['pending_limits']

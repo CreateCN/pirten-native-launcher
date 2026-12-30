@@ -691,7 +691,7 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
         progress=session.load(journal,directory)
         if progress['goal']!=goal or progress['agents']!=agents or progress['restricted']!=restricted:
             fail('续跑参数已改变')
-        if limit<=progress['used']: fail('原预算已用完，可显式提高 --max-rounds')
+        if limit is not None and limit<=progress['used']: fail('原预算已用完，可显式提高 --max-rounds')
         head=history.save('resume',snapshot)
         if head!=progress['head']:
             print('检测到上次检查点后有文件变化，先回到开发验证阶段。')
@@ -699,7 +699,8 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
         if progress.get('stale')==3: progress.update(stale=0,recent=[])
         before=session.digest(directory)
         if before and before not in progress['seen']: progress['seen'].append(before)
-        progress['limit']=limit
+        progress['limit']=0 if limit is None else limit
+        progress['unlimited']=limit is None
     else:
         progress=session.start(journal,directory,goal,limit,restricted,agents,history.save('baseline',snapshot))
     if guard:
@@ -719,7 +720,8 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
         count=progress["used"]
         def show(text):
             elapsed=int(time.monotonic()-started)
-            line=f'[{elapsed//3600:02d}:{elapsed//60%60:02d}:{elapsed%60:02d}] {panel.count or count}/{limit}  {text}'
+            round_text='∞' if limit is None else str(limit)
+            line=f'[{elapsed//3600:02d}:{elapsed//60%60:02d}:{elapsed%60:02d}] {panel.count or count}/{round_text}  {text}'
             panel.add(line)
             if log.tell()<2097152:
                 print(line,file=log,flush=True)
@@ -730,7 +732,7 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
             panel.volume=guard.disk
             show(guard.ledger.summary())
             show('工作卷上限 %d MiB'%guard.disk['workspace_mib'] if guard.disk['workspace_mib'] else '工作副本直写 · 剩余空间警戒')
-        while count<limit:
+        while limit is None or count<limit:
             if guard and guard.ledger.reached():
                 show('累计 API 预算已达上限，已停止（状态 29）')
                 return 29
@@ -755,7 +757,7 @@ def run_milestone(args,clean,goal,limit,directory,state,restricted,agents,plain,
             if args[0]=='/usr/bin/systemd-run':
                 unit='pirten-'+os.urandom(8).hex()
                 command_args.insert(1,'--unit='+unit)
-            with runtime.process(guard,command_args+[str(limit),level,str(agents),'hide' if hide else 'show',str(count+1),phase],count+1,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+            with runtime.process(guard,command_args+[str(limit or 0),level,str(agents),'hide' if hide else 'show',str(count+1),phase],count+1,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL,env=clean,cwd='/',close_fds=True,bufsize=0) as child:
                 try:
                     panel.pid=(child.pid,unit)
@@ -954,7 +956,9 @@ def main(argv=None,job=None):
     ap.add_argument('--manual-review',action='store_true',help='本次改用人工审批')
     ap.add_argument('--continue',dest='continuing',action='store_true',help='配合 --loop 续跑，沿用目标、权限和剩余预算')
     ap.add_argument('--loop',action='store_true',help='沙盒内默认完全权限自动开发并复核，完成后等待新目标')
-    ap.add_argument('--max-rounds',type=int,help='每个里程碑的会话上限，含复核，默认 8，范围 2–30')
+    round_options=ap.add_mutually_exclusive_group()
+    round_options.add_argument('--max-rounds',type=int,help='每个里程碑的会话上限，含复核，默认 8，范围 2–30')
+    round_options.add_argument('--unlimited-rounds',action='store_true',help='不限制轮次数量，但仍受累计请求、费用、令牌、磁盘和无进展保护')
     ap.add_argument('--workspace-write',action='store_true',help='自动模式保留 Codex 工作区限制和自动审核')
     ap.add_argument('--subagents',nargs='?',type=int,const=2,choices=range(1,5),help='启用子 Agent，默认 2 个，允许 1–4 个')
     ap.add_argument('--plain',action='store_true',help='自动模式用滚动输出代替全屏界面')
@@ -985,6 +989,8 @@ def main(argv=None,job=None):
     if opts.workspace_write and not opts.loop: ap.error('--workspace-write 仅配合 --loop 使用')
     if opts.max_rounds is not None and (not opts.loop or not 2<=opts.max_rounds<=30):
         ap.error('--max-rounds 需配合 --loop，范围 2–30')
+    if opts.unlimited_rounds and not opts.loop:
+        ap.error('--unlimited-rounds 需配合 --loop')
     if opts.loop and any((opts.manual_review,opts.prepare,opts.check,opts.check_network,opts.doctor,
                           opts.init_config,opts.show_config,opts.save_key,opts.forget_key)):
         ap.error('--loop 不支持人工审批或管理操作')
@@ -1005,7 +1011,11 @@ def main(argv=None,job=None):
         except RuntimeError as e: fail(str(e))
         return 0
     allowed,p,r,limits=policy(opts,ap)
-    try: meter.validate(opts.budget | overrides)
+    derived=meter.derive_round_requests(opts,opts.budget,opts.unlimited_rounds)
+    if derived is not None:
+        overrides['max_requests']=derived
+        print(f'按轮次自动设置累计 API 请求上限：{derived}',flush=True)
+    try: meter.validate(opts.budget | overrides, allow_unlimited=True)
     except ValueError as e: ap.error(str(e))
     if opts.show_config: return 0
     if opts.doctor:
@@ -1081,7 +1091,8 @@ def main(argv=None,job=None):
                     ledger=meter.Ledger(state.parent,directory,opts.budget,overrides,mode=='run')
                     guard=runtime.Runtime(server,web,ledger,directory,opts.disk.copy(),verify_resume)
                 if mode=='loop':
-                    return run_milestone(args,clean,goal,opts.max_rounds or 8,directory,state,opts.workspace_write,
+                    round_limit=None if opts.unlimited_rounds else (opts.max_rounds or 8)
+                    return run_milestone(args,clean,goal,round_limit,directory,state,opts.workspace_write,
                                          opts.subagents or 0,opts.plain,opts.no_messages,opts.continuing,job,guard,opts.isolated_agents or 0)
                 if mode=='run':
                     args.append(str(opts.subagents or 0))
@@ -1135,9 +1146,16 @@ def main(argv=None,job=None):
                 if opts.isolated_agents and opts.isolated_agents!=saved.get('auditors',0):
                     fail('续跑不能改变独立审查设置')
                 opts.isolated_agents=saved.get('auditors',0)
-                opts.max_rounds=opts.max_rounds or saved['limit']
-                if opts.max_rounds<=saved['used']: fail('续跑预算不足，请显式增加 --max-rounds')
-                print(f"恢复 {work.name} · 已用 {saved['used']}/{opts.max_rounds} 轮 · 上次阶段为"+('复核' if saved['review'] else '开发'))
+                saved_unlimited=saved.get('unlimited',False)
+                requested_unlimited=opts.unlimited_rounds
+                if opts.max_rounds is not None and saved_unlimited:
+                    fail('无限轮次任务不能改为有限轮次，请继续使用 --unlimited-rounds')
+                if opts.max_rounds is not None and not saved_unlimited and opts.max_rounds<=saved['used']:
+                    fail('续跑预算不足，请显式增加 --max-rounds')
+                opts.unlimited_rounds=saved_unlimited or requested_unlimited
+                opts.max_rounds=None if opts.unlimited_rounds else (opts.max_rounds or saved['limit'])
+                total_text='∞' if opts.unlimited_rounds else str(opts.max_rounds)
+                print(f"恢复 {work.name} · 已用 {saved['used']}/{total_text} 轮 · 上次阶段为"+('复核' if saved['review'] else '开发'))
             if opts.isolated_agents: print(f'复核前串行运行 {opts.isolated_agents} 个独立只读 Agent，共用本轮 API 预算。')
             if opts.subagents: print(f'启用子 Agent · 并发目标 {opts.subagents} · 共用工作副本和权限，可能增加额度消耗。')
             if opts.loop:

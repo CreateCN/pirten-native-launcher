@@ -19,6 +19,17 @@ print('verified' if phase=='review' else 'next_review')
 
 
 class Resume(unittest.TestCase):
+    def test_resume_allows_development_and_review_agents(self):
+        with tempfile.TemporaryDirectory() as root:
+            base=Path(root)
+            work=base/'project-12345678'
+            work.mkdir(mode=0o700)
+            path=base/(work.name+'.session.json')
+            session.start(path,work,'synthetic',12,True,3,'a'*40,auditors=2)
+            saved=session.load(path,work)
+            self.assertEqual(saved['agents'],3)
+            self.assertEqual(saved['auditors'],2)
+
     def test_review_and_budget(self):
         with tempfile.TemporaryDirectory() as root, contextlib.redirect_stdout(io.StringIO()):
             base=Path(root)

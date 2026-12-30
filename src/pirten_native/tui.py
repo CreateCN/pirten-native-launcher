@@ -188,10 +188,15 @@ class Panel:
             nav=' '.join(f'[{i}]' if self.page==i else str(i) for i in range(1,len(names)+1))
         else:
             nav=f'[{self.page}] / {len(names)} 页 · ? 帮助'
-        bar='━'*(self.count*12//self.limit)
+        if self.limit is None:
+            bar=''
+            round_text=f'{self.count}/∞'
+        else:
+            bar='━'*(min(12,self.count*12//max(1,self.limit)))
+            round_text=f'{self.count}/{self.limit}'
         pause=' · 轮末暂停' if self.pause else ''
         tokens='不可用' if self.tokens is None else f'输入 {self.tokens[0]} · 输出 {self.tokens[1]}'
-        top=[(f' PIRTEN  /  {self.phase}   {self.count}/{self.limit}   {elapsed//60:02d}:{elapsed%60:02d}{pause}   {bar:─<12}', '1;96'),
+        top=[(f' PIRTEN  /  {round_text}   {elapsed//60:02d}:{elapsed%60:02d}{pause}   {bar:─<12}', '1;96'),
              (' '+nav, '1;97'),
              (f" 开发 Agent {self.agents or '关'} · 复核 Agent {self.auditors or '关'} · 已创建 {self.spawn} · 完成 {self.done} · 命令 {self.commands} · {self.level}", '93')]
         filter_text='' if self.filter_role=='all' else ' · '+self.filter_role
@@ -213,7 +218,7 @@ class Panel:
                 items.append((' 工作卷 '+(str(size)+' MiB' if size else '直写')+f" · 空间警戒 {self.volume['min_free_mib']} MiB",False))
         elif self.page==6:
             items=[(' '+x,False) for x in ('本次运行 · 只读','GPT-6.3 Astra High','Bubblewrap / '+self.level,
-                   f'开发 Agent 上限 {self.agents} · 复核 Agent 上限 {self.auditors} · 轮次预算 {self.limit}',self.current,'退出后用 --help 查看启动参数')]
+                   f'开发 Agent 上限 {self.agents} · 复核 Agent 上限 {self.auditors} · 轮次预算 '+('无限' if self.limit is None else str(self.limit)),self.current,'退出后用 --help 查看启动参数')]
         elif self.page==7:
             items=[(' '+x,False) for x in (
                 '数字键 1–8 · 切换页面',
