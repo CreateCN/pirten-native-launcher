@@ -1,6 +1,6 @@
 # Pirten Native Launcher
 
-[MIT License](LICENSE) · Ubuntu 26.04 amd64 · Python 3.14 · v1.1.2
+[MIT License](LICENSE) · Ubuntu 26.04 amd64 · Python 3.14 · v1.2.0
 
 An unofficial launcher for Codex CLI with Pirten. It runs each session in Bubblewrap, edits a separate project copy and routes HTTPS through a host-side allowlist.
 
@@ -59,6 +59,18 @@ pirten-native --show-config
 升级已识别的旧版本需在发行目录运行 `./pirten-native install --replace`。核对网络策略后运行 `pirten-native --doctor` 测试公开 HTTPS 站点。该命令不请求生产模型。
 
 ## 日常使用
+
+### 简短命令
+
+日常自动开发可以使用下面的短写法。路径可以直接放在命令末尾。
+
+```bash
+pirten-native --auto -w "$HOME/Projects/MeshTUI" -W -s 3 -r 12
+pirten-native --auto "$HOME/Projects/MeshTUI" -W -s 3 -u --max-requests unlimited
+pirten-native -c
+```
+
+`--auto` 等同于 `--loop`，`-u` 和 `--infinite` 等同于 `--unlimited-rounds`。短别名只减少输入，不改变隔离、网络白名单或预算规则。
 
 首次将示例目录换成自己的源项目。`--prepare` 只创建过滤后的副本，未更改默认项目。用返回的实际副本编号替换下方示例，先审阅副本再打开。
 

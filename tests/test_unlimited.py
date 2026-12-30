@@ -1,13 +1,25 @@
 import tempfile
 import unittest
+import contextlib
+import io
 from pathlib import Path
 from types import SimpleNamespace
 
 from pirten_native import meter, session
+from pirten_native import cli
 from pirten_native.tui import Panel
 
 
 class UnlimitedRounds(unittest.TestCase):
+    def test_short_cli_aliases_are_documented_by_help(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            with self.assertRaises(SystemExit):
+                cli.main(['--help'])
+        text = output.getvalue()
+        for flag in ('--auto', '-w WORKSPACE', '-r MAX_ROUNDS', '-u', '--infinite'):
+            self.assertIn(flag, text)
+
     def test_round_budget_is_derived_from_rounds(self):
         opts = SimpleNamespace(max_rounds=18, requests_per_round=None,
                                max_requests=None)
