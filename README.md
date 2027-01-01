@@ -1,3 +1,5 @@
+> [!CAUTION]
+> 已被GPT气晕，本项目不再维护
 # Pirten Native Launcher
 
 [MIT License](LICENSE) · Ubuntu 26.04 amd64 · Python 3.14 · v1.2.0
